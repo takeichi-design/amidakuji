@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>あみだくじツール</title>
+<style>
+  :root{
+    --bg1:#1e1b4b;
+    --bg2:#0f172a;
+    --card:#ffffff;
+    --accent:#6366f1;
+    --accent-dark:#4338ca;
+    --text:#1e293b;
+    --muted:#64748b;
+    --danger:#dc2626;
+    --border:#e2e8f0;
+    --radius:16px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0;
+    min-height:100vh;
+    font-family:'Hiragino Kaku Gothic ProN','Hiragino Sans','Yu Gothic',Meiryo,sans-serif;
+    background:linear-gradient(135deg,var(--bg1),var(--bg2));
+    color:var(--text);
+    padding:32px 16px 64px;
+  }
+  .wrap{max-width:900px;margin:0 auto;}
+  h1{
+    text-align:center;
+    color:#fff;
+    font-size:28px;
+    letter-spacing:2px;
+    margin-bottom:6px;
+  }
+  .subtitle{
+    text-align:center;
+    color:#c7d2fe;
+    font-size:13px;
+    margin-bottom:28px;
+  }
+  .card{
+    background:var(--card);
+    border-radius:var(--radius);
+    padding:24px 28px;
+    margin-bottom:20px;
+    box-shadow:0 10px 30px rgba(0,0,0,.25);
+    display:none;
+    animation:fadeIn .35s ease;
+  }
+  .card.active{display:block;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+  .card h2{
+    margin:0 0 18px;
+    font-size:17px;
+    color:var(--accent-dark);
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .step-num{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    width:24px;height:24px;
+    border-radius:50%;
+    background:var(--accent);
+    color:#fff;
+    font-size:13px;
+    font-weight:bold;
+  }
+  select, input[type=text]{
+    font-size:16px;
+    padding:11px 10px;
+    border:1px solid var(--border);
+    border-radius:8px;
+    outline:none;
+    background:#f8fafc;
+    color:var(--text);
+    font-family:inherit;
+    min-height:44px;
+  }
+  select:focus, input[type=text]:focus{
+    border-color:var(--accent);
+    background:#fff;
+  }
+  .count-row{display:flex;align-items:center;gap:10px;}
+  .rows{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(230px,1fr));
+    gap:10px;
+    margin-bottom:18px;
+  }
+  .row-item{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:#f8fafc;
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:8px 10px;
+  }
+  .row-item .idx{
+    font-size:11px;
+    font-weight:bold;
+    color:#fff;
+    background:var(--accent);
+    border-radius:6px;
+    padding:3px 6px;
+    min-width:20px;
+    text-align:center;
+    flex-shrink:0;
+  }
+  .row-item select{flex:1;min-width:0;}
+  .row-item input[type=text]{flex:1;min-width:0;}
+  .btn{
+    appearance:none;
+    border:none;
+    border-radius:10px;
+    padding:12px 22px;
+    min-height:46px;
+    font-size:14px;
+    font-weight:bold;
+    cursor:pointer;
+    color:#fff;
+    background:var(--accent);
+    transition:background .15s, transform .1s;
+    touch-action:manipulation;
+  }
+  .btn:hover{background:var(--accent-dark);}
+  .btn:active{transform:scale(.97);}
+  .btn.secondary{
+    background:#e2e8f0;
+    color:var(--text);
+  }
+  .btn.secondary:hover{background:#cbd5e1;}
+  .btn:disabled{opacity:.45;cursor:not-allowed;}
+  .btn-row{display:flex;gap:10px;margin-top:6px;flex-wrap:wrap;}
+  .error{
+    color:var(--danger);
+    font-size:13px;
+    margin:8px 0 0;
+    min-height:18px;
+    font-weight:bold;
+  }
+  #amidaScroll{
+    overflow-x:auto;
+    -webkit-overflow-scrolling:touch;
+    padding:10px 0 4px;
+  }
+  #scrollHint{
+    display:none;
+    font-size:12px;
+    color:var(--muted);
+    margin:0 0 6px;
+  }
+  #resultArea{
+    margin-top:22px;
+  }
+  #resultArea h3{
+    font-size:15px;
+    color:var(--accent-dark);
+    margin-bottom:10px;
+  }
+  #resultList{
+    list-style:none;
+    padding:0;
+    margin:0;
+    display:grid;
+    gap:6px;
+  }
+  #resultList li{
+    background:#f1f5f9;
+    border-left:4px solid var(--accent);
+    border-radius:6px;
+    padding:9px 12px;
+    font-size:14px;
+    font-weight:600;
+  }
+  #resultList li b{color:var(--accent-dark);}
+  .hint{
+    font-size:12px;
+    color:var(--muted);
+    margin-bottom:12px;
+  }
+  .footer-actions{
+    display:flex;
+    justify-content:center;
+    margin-top:8px;
+  }
+
+  @media (max-width: 480px){
+    body{padding:20px 10px 48px;}
+    h1{font-size:22px;}
+    .subtitle{font-size:12px;margin-bottom:20px;}
+    .card{padding:18px 16px;border-radius:12px;}
+    .card h2{font-size:15px;}
+    .rows{grid-template-columns:1fr;}
+    .row-item{padding:9px;}
+    .btn{flex:1 1 auto;padding:12px 14px;font-size:13px;}
+    #scrollHint{display:block;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>あみだくじツール</h1>
+  <div class="subtitle">最大20人まで設定できます</div>
+
+  <!-- STEP 1 -->
+  <div class="card active" id="step1">
+    <h2><span class="step-num">1</span>参加人数を決める</h2>
+    <div class="count-row">
+      <label for="countSelect">人数：</label>
+      <select id="countSelect">
+        <option value="2">2人</option>
+        <option value="3">3人</option>
+        <option value="4">4人</option>
+        <option value="5" selected>5人</option>
+        <option value="6">6人</option>
+        <option value="7">7人</option>
+        <option value="8">8人</option>
+        <option value="9">9人</option>
+        <option value="10">10人</option>
+        <option value="11">11人</option>
+        <option value="12">12人</option>
+        <option value="13">13人</option>
+        <option value="14">14人</option>
+        <option value="15">15人</option>
+        <option value="16">16人</option>
+        <option value="17">17人</option>
+        <option value="18">18人</option>
+        <option value="19">19人</option>
+        <option value="20">20人</option>
+      </select>
+      <span>人</span>
+    </div>
+    <div class="btn-row">
+      <button class="btn" id="toStep2">次へ（参加者を決める）</button>
+    </div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="card" id="step2">
+    <h2><span class="step-num">2</span>参加者を決める</h2>
+    <div class="hint">プルダウンから選んでください。一度選んだ人は他の欄には表示されません。「自分で入力」はいつでも選べます。</div>
+    <div class="rows" id="participantRows"></div>
+    <div class="error" id="step2Error"></div>
+    <div class="btn-row">
+      <button class="btn secondary" id="backTo1">戻る</button>
+      <button class="btn" id="toStep3">次へ（当選項目を決める）</button>
+    </div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="card" id="step3">
+    <h2><span class="step-num">3</span>当選項目を決める</h2>
+    <div class="hint">参加者と同じ数の項目を入力してください。</div>
+    <div class="rows" id="prizeRows"></div>
+    <div class="error" id="step3Error"></div>
+    <div class="btn-row">
+      <button class="btn secondary" id="backTo2">戻る</button>
+      <button class="btn" id="toStep4">次へ（あみだくじ開始準備）</button>
+    </div>
+  </div>
+
+  <!-- STEP 4 -->
+  <div class="card" id="step4">
+    <h2><span class="step-num">4</span>あみだくじスタート</h2>
+    <div class="btn-row">
+      <button class="btn" id="startBtn">スタート</button>
+      <button class="btn secondary" id="replayBtn" style="display:none;">もう一度シャッフル</button>
+      <button class="btn secondary" id="resetBtn">最初からやり直す</button>
+    </div>
+    <div id="scrollHint">← 横にスワイプするとすべての参加者が見られます →</div>
+    <div id="amidaScroll">
+      <svg id="amidaSvg"></svg>
+    </div>
+    <div id="resultArea" style="display:none;">
+      <h3>結果</h3>
+      <ul id="resultList"></ul>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var NAMES = ["武市","貴一","ぼてぃ","市川","小森谷","すえけん","菱田","はると","宮嶋","関",
+               "まひろ","かずま","Pさん","西村","さきはま","カンタ","拓朗"];
+  var LETTERS = "ABCDEFGHIJKLMNOPQRST".split("");
+  var CUSTOM_VALUE = "__custom__";
+
+  var state = {
+    count: 0,
+    participants: [],   // {type:'name'|'custom', value:string} | null
+    prizes: []           // string[]
+  };
+
+  // ---------- STEP 1 ----------
+  // Options 2〜20 are written directly in the HTML (not built by JS) so the
+  // dropdown still shows choices even if a chat app's in-app file preview
+  // restricts script execution.
+  var countSelect = document.getElementById("countSelect");
+
+  document.getElementById("toStep2").addEventListener("click", function(){
+    state.count = parseInt(countSelect.value, 10);
+    state.participants = new Array(state.count).fill(null);
+    renderParticipantRows();
+    goTo("step2");
+  });
+
+  // ---------- STEP 2 ----------
+  var participantRowsEl = document.getElementById("participantRows");
+  var step2Error = document.getElementById("step2Error");
+
+  function getAvailableNames(idx){
+    var used = {};
+    state.participants.forEach(function(p, i){
+      if (i !== idx && p && p.type === "name") used[p.value] = true;
+    });
+    return NAMES.filter(function(n){ return !used[n]; });
+  }
+
+  function renderParticipantRows(){
+    participantRowsEl.innerHTML = "";
+    for (var i = 0; i < state.count; i++){
+      (function(idx){
+        var row = document.createElement("div");
+        row.className = "row-item";
+
+        var idxTag = document.createElement("span");
+        idxTag.className = "idx";
+        idxTag.textContent = (idx+1);
+        row.appendChild(idxTag);
+
+        var sel = document.createElement("select");
+        var blank = document.createElement("option");
+        blank.value = ""; blank.textContent = "選択してください";
+        sel.appendChild(blank);
+
+        getAvailableNames(idx).forEach(function(n){
+          var o = document.createElement("option");
+          o.value = n; o.textContent = n;
+          sel.appendChild(o);
+        });
+
+        var customOpt = document.createElement("option");
+        customOpt.value = CUSTOM_VALUE;
+        customOpt.textContent = "－ 自分で入力 －";
+        sel.appendChild(customOpt);
+
+        var current = state.participants[idx];
+        if (current === null) sel.value = "";
+        else if (current.type === "name") sel.value = current.value;
+        else sel.value = CUSTOM_VALUE;
+
+        sel.addEventListener("change", function(){
+          var v = sel.value;
+          if (v === "") state.participants[idx] = null;
+          else if (v === CUSTOM_VALUE) state.participants[idx] = {type:"custom", value:""};
+          else state.participants[idx] = {type:"name", value:v};
+          renderParticipantRows();
+        });
+        row.appendChild(sel);
+
+        if (current && current.type === "custom"){
+          var txt = document.createElement("input");
+          txt.type = "text";
+          txt.placeholder = "名前を入力";
+          txt.value = current.value || "";
+          txt.addEventListener("input", function(){
+            state.participants[idx].value = txt.value;
+          });
+          row.appendChild(txt);
+        }
+
+        participantRowsEl.appendChild(row);
+      })(i);
+    }
+  }
+
+  document.getElementById("backTo1").addEventListener("click", function(){ goTo("step1"); });
+
+  document.getElementById("toStep3").addEventListener("click", function(){
+    step2Error.textContent = "";
+    for (var i = 0; i < state.count; i++){
+      var p = state.participants[i];
+      if (!p || (p.type === "custom" && !p.value.trim())){
+        step2Error.textContent = "すべての参加者を選択（または入力）してください。";
+        return;
+      }
+    }
+    var names = state.participants.map(function(p){
+      return p.type === "name" ? p.value : p.value.trim();
+    });
+    var seen = {};
+    for (var j = 0; j < names.length; j++){
+      if (seen[names[j]]){
+        step2Error.textContent = "参加者の名前が重複しています：" + names[j];
+        return;
+      }
+      seen[names[j]] = true;
+    }
+    renderPrizeRows();
+    goTo("step3");
+  });
+
+  // ---------- STEP 3 ----------
+  var prizeRowsEl = document.getElementById("prizeRows");
+  var step3Error = document.getElementById("step3Error");
+
+  function renderPrizeRows(){
+    if (state.prizes.length !== state.count){
+      state.prizes = new Array(state.count).fill("");
+    }
+    prizeRowsEl.innerHTML = "";
+    for (var i = 0; i < state.count; i++){
+      (function(idx){
+        var row = document.createElement("div");
+        row.className = "row-item";
+
+        var idxTag = document.createElement("span");
+        idxTag.className = "idx";
+        idxTag.textContent = LETTERS[idx];
+        row.appendChild(idxTag);
+
+        var txt = document.createElement("input");
+        txt.type = "text";
+        txt.placeholder = "当選項目を入力";
+        txt.value = state.prizes[idx] || "";
+        txt.addEventListener("input", function(){
+          state.prizes[idx] = txt.value;
+        });
+        row.appendChild(txt);
+
+        prizeRowsEl.appendChild(row);
+      })(i);
+    }
+  }
+
+  document.getElementById("backTo2").addEventListener("click", function(){ goTo("step2"); });
+
+  document.getElementById("toStep4").addEventListener("click", function(){
+    step3Error.textContent = "";
+    for (var i = 0; i < state.count; i++){
+      if (!state.prizes[i] || !state.prizes[i].trim()){
+        step3Error.textContent = "すべての当選項目を入力してください。";
+        return;
+      }
+    }
+    document.getElementById("resultArea").style.display = "none";
+    document.getElementById("replayBtn").style.display = "none";
+    document.getElementById("amidaSvg").innerHTML = "";
+    goTo("step4");
+  });
+
+  // ---------- STEP 4 : AMIDA ----------
+  var svg = document.getElementById("amidaSvg");
+  var startBtn = document.getElementById("startBtn");
+  var replayBtn = document.getElementById("replayBtn");
+  var resetBtn = document.getElementById("resetBtn");
+  var resultArea = document.getElementById("resultArea");
+  var resultList = document.getElementById("resultList");
+
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  var COL_WIDTH = 56;
+  var TOP_MARGIN = 46;
+  var ROW_GAP = 24;
+  var BOTTOM_LABEL_H = 50;
+
+  function colX(c){ return 30 + c * COL_WIDTH + COL_WIDTH/2; }
+
+  function buildLadder(n){
+    var rows = Math.max(16, n * 2);
+    var rungs = [];
+    for (var r = 0; r < rows; r++){
+      var rowRungs = new Array(n-1).fill(false);
+      var c = 0;
+      while (c < n - 1){
+        if (Math.random() < 0.55){
+          rowRungs[c] = true;
+          c += 2;
+        } else {
+          c += 1;
+        }
+      }
+      rungs.push(rowRungs);
+    }
+    return {rows: rows, rungs: rungs};
+  }
+
+  function traceAll(n, ladder){
+    var rows = ladder.rows, rungs = ladder.rungs;
+    var yTop = TOP_MARGIN;
+    var yBottom = TOP_MARGIN + (rows + 1) * ROW_GAP;
+    var paths = [];
+    var finalCols = new Array(n);
+
+    for (var i = 0; i < n; i++){
+      var col = i;
+      var wp = [{x: colX(col), y: yTop}];
+      for (var r = 1; r <= rows; r++){
+        var rowRungs = rungs[r-1];
+        var newCol = col;
+        if (col - 1 >= 0 && rowRungs[col-1]) newCol = col - 1;
+        else if (col <= n - 2 && rowRungs[col]) newCol = col + 1;
+        if (newCol !== col){
+          var y = yTop + r * ROW_GAP;
+          wp.push({x: colX(col), y: y});
+          wp.push({x: colX(newCol), y: y});
+          col = newCol;
+        }
+      }
+      wp.push({x: colX(col), y: yBottom});
+      finalCols[i] = col;
+      paths.push(wp);
+    }
+    return {paths: paths, finalCols: finalCols, yTop: yTop, yBottom: yBottom};
+  }
+
+  // Gradient palette keyed by the alphabet index (A,B,C...) of the winning item,
+  // not by which participant started the line — so colors read as a smooth
+  // rainbow across A→last letter, and a line's color always matches the
+  // prize it lands on.
+  function colorForLetter(idx, n){
+    var hue = n > 1 ? Math.round(idx * 300 / (n - 1)) : 200;
+    return "hsl(" + hue + ", 72%, 45%)";
+  }
+
+  function clearSvg(){ while (svg.firstChild) svg.removeChild(svg.firstChild); }
+
+  function renderStaticLadder(n, ladder){
+    var yTop = TOP_MARGIN;
+    var yBottom = TOP_MARGIN + (ladder.rows + 1) * ROW_GAP;
+    var svgWidth = 30 + n * COL_WIDTH + 30;
+    var svgHeight = yBottom + BOTTOM_LABEL_H + 10;
+    svg.setAttribute("width", svgWidth);
+    svg.setAttribute("height", svgHeight);
+    svg.setAttribute("viewBox", "0 0 " + svgWidth + " " + svgHeight);
+
+    var displayNames = state.participants.map(function(p){
+      return p.type === "name" ? p.value : p.value.trim();
+    });
+
+    // vertical lines
+    for (var c = 0; c < n; c++){
+      var line = document.createElementNS(SVG_NS, "line");
+      line.setAttribute("x1", colX(c)); line.setAttribute("x2", colX(c));
+      line.setAttribute("y1", yTop); line.setAttribute("y2", yBottom);
+      line.setAttribute("stroke", "#cbd5e1");
+      line.setAttribute("stroke-width", "2");
+      svg.appendChild(line);
+
+      // top label
+      var topText = document.createElementNS(SVG_NS, "text");
+      topText.setAttribute("x", colX(c));
+      topText.setAttribute("y", yTop - 14);
+      topText.setAttribute("text-anchor", "middle");
+      topText.setAttribute("font-size", "12");
+      topText.setAttribute("font-weight", "bold");
+      topText.setAttribute("fill", "#334155");
+      topText.textContent = displayNames[c];
+      svg.appendChild(topText);
+
+      // bottom label (letter) — gradient-colored badge, one hue per alphabet position
+      var letterColor = colorForLetter(c, n);
+      var botBadge = document.createElementNS(SVG_NS, "circle");
+      botBadge.setAttribute("cx", colX(c));
+      botBadge.setAttribute("cy", yBottom + 20);
+      botBadge.setAttribute("r", "11");
+      botBadge.setAttribute("fill", letterColor);
+      svg.appendChild(botBadge);
+
+      var botText = document.createElementNS(SVG_NS, "text");
+      botText.setAttribute("x", colX(c));
+      botText.setAttribute("y", yBottom + 24);
+      botText.setAttribute("text-anchor", "middle");
+      botText.setAttribute("font-size", "12");
+      botText.setAttribute("font-weight", "bold");
+      botText.setAttribute("fill", "#ffffff");
+      botText.textContent = LETTERS[c];
+      svg.appendChild(botText);
+    }
+
+    // rungs (hidden initially, faded in with stagger)
+    var rungEls = [];
+    for (var r = 0; r < ladder.rows; r++){
+      var y = yTop + (r+1) * ROW_GAP;
+      ladder.rungs[r].forEach(function(has, c){
+        if (!has) return;
+        var hline = document.createElementNS(SVG_NS, "line");
+        hline.setAttribute("x1", colX(c)); hline.setAttribute("x2", colX(c+1));
+        hline.setAttribute("y1", y); hline.setAttribute("y2", y);
+        hline.setAttribute("stroke", "#94a3b8");
+        hline.setAttribute("stroke-width", "2");
+        hline.style.opacity = "0";
+        hline.style.transition = "opacity .2s";
+        svg.appendChild(hline);
+        rungEls.push(hline);
+      });
+    }
+    return {yTop: yTop, yBottom: yBottom, rungEls: rungEls};
+  }
+
+  function runAmida(){
+    startBtn.disabled = true;
+    replayBtn.disabled = true;
+    resultArea.style.display = "none";
+    resultList.innerHTML = "";
+    clearSvg();
+
+    var n = state.count;
+    var ladder = buildLadder(n);
+    var info = renderStaticLadder(n, ladder);
+    var traced = traceAll(n, ladder);
+
+    // stagger-fade rungs
+    info.rungEls.forEach(function(el, idx){
+      setTimeout(function(){ el.style.opacity = "1"; }, idx * 12);
+    });
+    var rungRevealTime = info.rungEls.length * 12 + 150;
+
+    setTimeout(function(){
+      var polylines = [];
+      for (var i = 0; i < n; i++){
+        var pts = traced.paths[i].map(function(p){ return p.x + "," + p.y; }).join(" ");
+        var poly = document.createElementNS(SVG_NS, "polyline");
+        poly.setAttribute("points", pts);
+        poly.setAttribute("fill", "none");
+        poly.setAttribute("stroke", colorForLetter(traced.finalCols[i], n));
+        poly.setAttribute("stroke-width", "3.5");
+        poly.setAttribute("stroke-linecap", "round");
+        poly.setAttribute("stroke-linejoin", "round");
+        svg.appendChild(poly);
+        polylines.push(poly);
+      }
+      // force layout then animate dash
+      requestAnimationFrame(function(){
+        var maxLen = 0;
+        polylines.forEach(function(poly){
+          var len = poly.getTotalLength();
+          maxLen = Math.max(maxLen, len);
+          poly.style.strokeDasharray = len;
+          poly.style.strokeDashoffset = len;
+        });
+        requestAnimationFrame(function(){
+          polylines.forEach(function(poly, i){
+            var len = poly.getTotalLength();
+            var duration = 1.1 + (len / (maxLen || 1)) * 0.9;
+            poly.style.transition = "stroke-dashoffset " + duration.toFixed(2) + "s ease-in-out";
+            poly.style.strokeDashoffset = 0;
+          });
+        });
+
+        var totalWait = 2200;
+        setTimeout(function(){
+          showResults(traced.finalCols);
+          startBtn.disabled = false;
+          replayBtn.disabled = false;
+          replayBtn.style.display = "inline-block";
+          startBtn.textContent = "スタート";
+        }, totalWait);
+      });
+    }, rungRevealTime);
+  }
+
+  function showResults(finalCols){
+    var n = state.count;
+    var displayNames = state.participants.map(function(p){
+      return p.type === "name" ? p.value : p.value.trim();
+    });
+    var participantAtPrize = new Array(n);
+    finalCols.forEach(function(finalCol, participantIdx){
+      participantAtPrize[finalCol] = displayNames[participantIdx];
+    });
+    resultList.innerHTML = "";
+    for (var j = 0; j < n; j++){
+      var color = colorForLetter(j, n);
+      var li = document.createElement("li");
+      li.style.borderLeftColor = color;
+      li.innerHTML = "・<b style=\"color:" + color + "\">" + LETTERS[j] + "</b>（" +
+                      escapeHtml(state.prizes[j].trim()) + "） ⇨ " + escapeHtml(participantAtPrize[j]);
+      resultList.appendChild(li);
+    }
+    resultArea.style.display = "block";
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+
+  startBtn.addEventListener("click", runAmida);
+  replayBtn.addEventListener("click", runAmida);
+  resetBtn.addEventListener("click", function(){ location.reload(); });
+
+  // ---------- NAV ----------
+  function goTo(id){
+    ["step1","step2","step3","step4"].forEach(function(s){
+      document.getElementById(s).classList.toggle("active", s === id);
+    });
+    document.getElementById(id).scrollIntoView({behavior:"smooth", block:"start"});
+  }
+
+})();
+</script>
+</body>
+</html>
