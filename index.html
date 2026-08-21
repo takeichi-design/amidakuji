@@ -191,6 +191,72 @@
     margin-top:8px;
   }
 
+  .points-toggle{
+    max-width:900px;
+    margin:0 auto 18px;
+    background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.18);
+    border-radius:12px;
+    padding:4px 14px;
+  }
+  .points-toggle summary{
+    cursor:pointer;
+    color:#e0e7ff;
+    font-size:13px;
+    font-weight:bold;
+    padding:10px 0;
+    list-style:none;
+  }
+  .points-toggle summary::-webkit-details-marker{display:none;}
+  .points-toggle[open] summary{padding-bottom:4px;}
+  .points-loading{color:#c7d2fe;font-size:12px;padding:6px 0 12px;}
+  .points-table{
+    width:100%;
+    border-collapse:collapse;
+    margin:4px 0 14px;
+    font-size:13px;
+  }
+  .points-table th, .points-table td{
+    text-align:left;
+    padding:7px 8px;
+    border-bottom:1px solid rgba(255,255,255,.12);
+    color:#e0e7ff;
+  }
+  #pointsBoardResult .points-table th,
+  #pointsBoardResult .points-table td{
+    color:var(--text);
+    border-bottom:1px solid var(--border);
+  }
+  .points-table th{font-weight:bold; font-size:12px; color:#a5b4fc;}
+  #pointsBoardResult .points-table th{color:var(--muted);}
+  .points-table td.rank{width:28px; color:var(--muted); font-weight:bold;}
+  .points-table td.pts{font-weight:bold; text-align:right; color:var(--accent-dark);}
+  #pointsBoardResult .points-table tr.gained td{background:#eef2ff;}
+  .points-toggle .points-table tr.gained td{background:rgba(99,102,241,.25);}
+  .pts-badge{
+    display:inline-block;
+    margin-left:6px;
+    font-size:10px;
+    font-weight:bold;
+    color:#fff;
+    background:var(--accent);
+    border-radius:8px;
+    padding:1px 6px;
+    vertical-align:middle;
+  }
+  .run-date{
+    font-size:13px;
+    color:var(--muted);
+    font-weight:bold;
+    margin-bottom:10px;
+  }
+  .sync-note{
+    font-size:11px;
+    color:var(--muted);
+    margin-top:10px;
+    min-height:14px;
+  }
+
   @media (max-width: 480px){
     body{padding:20px 10px 48px;}
     h1{font-size:22px;}
@@ -208,6 +274,11 @@
 <div class="wrap">
   <h1>あみだくじツール</h1>
   <div class="subtitle">最大20人まで設定できます</div>
+
+  <details id="pointsToggle" class="points-toggle">
+    <summary>🧼 現在の清掃ポイントを見る</summary>
+    <div id="pointsBoardTop"><div class="points-loading">読み込み中...</div></div>
+  </details>
 
   <!-- STEP 1 -->
   <div class="card active" id="step1">
@@ -274,13 +345,21 @@
       <button class="btn secondary" id="replayBtn" style="display:none;">もう一度シャッフル</button>
       <button class="btn secondary" id="resetBtn">最初からやり直す</button>
     </div>
+    <div class="btn-row" id="undoRow" style="display:none;">
+      <button class="btn secondary" id="undoLastRunBtn"></button>
+    </div>
+    <div id="syncNote" class="sync-note"></div>
     <div id="scrollHint">← 横にスワイプするとすべての参加者が見られます →</div>
     <div id="amidaScroll">
       <svg id="amidaSvg"></svg>
     </div>
     <div id="resultArea" style="display:none;">
+      <div id="runDate" class="run-date"></div>
       <h3>結果</h3>
       <ul id="resultList"></ul>
+
+      <h3>🧼清掃ポイント🧼</h3>
+      <div id="pointsBoardResult"></div>
     </div>
   </div>
 </div>
@@ -290,9 +369,26 @@
   "use strict";
 
   var NAMES = ["武市","貴一","ぼてぃ","市川","小森谷","すえけん","菱田","はると","宮嶋","関",
-               "まひろ","かずま","Pさん","西村","さきはま","カンタ","拓朗"];
+               "まひろ","かずま","Pさん","さきはま","カンタ","拓朗"];
   var LETTERS = "ABCDEFGHIJKLMNOPQRST".split("");
   var CUSTOM_VALUE = "__custom__";
+
+  // ---------- SHARED CLEANING-DUTY POINTS ----------
+  // Backed by a Firebase Realtime Database so the point totals are the same
+  // no matter whose device runs the amidakuji or later opens the page.
+  // FIREBASE_DB_URL looks like: https://xxxx-default-rtdb.asia-southeast1.firebasedatabase.app
+  var FIREBASE_DB_URL = "https://amidakuji-points-default-rtdb.asia-southeast1.firebasedatabase.app";
+  var DATA_PATH = "/amidakuji.json";
+
+  var INITIAL_POINTS = {
+    "武市": 12, "貴一": 9, "ぼてぃ": 7, "市川": 11, "小森谷": 5, "すえけん": 4,
+    "菱田": 8, "はると": 8, "宮嶋": 8, "関": 10, "まひろ": 10, "かずま": 4,
+    "Pさん": 6, "さきはま": 4, "カンタ": 2, "拓朗": 1
+  };
+
+  var points = {};
+  var lastRun = null; // {date: 'YYYY-MM-DD', displayDate: '...', participants: [...], timestamp}
+  var dataReady = false;
 
   var state = {
     count: 0,
@@ -455,6 +551,7 @@
     document.getElementById("resultArea").style.display = "none";
     document.getElementById("replayBtn").style.display = "none";
     document.getElementById("amidaSvg").innerHTML = "";
+    pointsAwardedThisSession = false; // fresh participant set → points can be awarded once
     goTo("step4");
   });
 
@@ -465,6 +562,13 @@
   var resetBtn = document.getElementById("resetBtn");
   var resultArea = document.getElementById("resultArea");
   var resultList = document.getElementById("resultList");
+  var runDateEl = document.getElementById("runDate");
+  var pointsBoardTop = document.getElementById("pointsBoardTop");
+  var pointsBoardResult = document.getElementById("pointsBoardResult");
+  var undoRow = document.getElementById("undoRow");
+  var undoLastRunBtn = document.getElementById("undoLastRunBtn");
+  var syncNote = document.getElementById("syncNote");
+  var pointsAwardedThisSession = false;
 
   var SVG_NS = "http://www.w3.org/2000/svg";
   var COL_WIDTH = 56;
@@ -606,6 +710,114 @@
     return {yTop: yTop, yBottom: yBottom, rungEls: rungEls};
   }
 
+  // ---------- SHARED POINTS: data layer ----------
+  function pad2(n){ return n < 10 ? "0" + n : "" + n; }
+
+  function isoDate(d){ return d.getFullYear() + "-" + pad2(d.getMonth()+1) + "-" + pad2(d.getDate()); }
+
+  var WEEKDAY_JP = ["日","月","火","水","木","金","土"];
+  function formatDateJP(d){
+    return d.getFullYear() + "年" + (d.getMonth()+1) + "月" + d.getDate() + "日（" + WEEKDAY_JP[d.getDay()] + "）";
+  }
+
+  function cloneDefaultPoints(){
+    var p = {};
+    NAMES.forEach(function(n){ p[n] = INITIAL_POINTS[n] || 0; });
+    return p;
+  }
+
+  async function loadSharedData(){
+    if (!FIREBASE_DB_URL){
+      points = cloneDefaultPoints();
+      lastRun = null;
+      dataReady = true;
+      return;
+    }
+    try {
+      var res = await fetch(FIREBASE_DB_URL + DATA_PATH);
+      var data = await res.json();
+      if (data && data.points){
+        points = data.points;
+        // make sure every registered member has an entry, even if the DB predates them
+        NAMES.forEach(function(n){ if (!(n in points)) points[n] = INITIAL_POINTS[n] || 0; });
+        lastRun = data.lastRun || null;
+      } else {
+        // first-ever load: seed the shared database with the starting point totals
+        points = cloneDefaultPoints();
+        lastRun = null;
+        await fetch(FIREBASE_DB_URL + DATA_PATH, {
+          method: "PUT",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({points: points, lastRun: null})
+        });
+      }
+      dataReady = true;
+    } catch (e){
+      points = cloneDefaultPoints();
+      lastRun = null;
+      dataReady = false;
+      syncNote.textContent = "⚠ ポイントデータの読み込みに失敗しました。表示は最新でない可能性があります。";
+    }
+  }
+
+  async function saveSharedData(){
+    if (!FIREBASE_DB_URL) return;
+    try {
+      await fetch(FIREBASE_DB_URL + DATA_PATH, {
+        method: "PATCH",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({points: points, lastRun: lastRun})
+      });
+      syncNote.textContent = "";
+    } catch (e){
+      syncNote.textContent = "⚠ ポイントの保存に失敗しました。通信環境をご確認のうえ、もう一度お試しください。";
+    }
+  }
+
+  function renderPointsTable(container, highlightNames){
+    var highlight = {};
+    (highlightNames || []).forEach(function(n){ highlight[n] = true; });
+
+    var names = NAMES.slice();
+    // include any ad-hoc (自分で入力) names that have already earned points
+    Object.keys(points).forEach(function(n){
+      if (names.indexOf(n) === -1) names.push(n);
+    });
+    names.sort(function(a, b){
+      var diff = (points[b] || 0) - (points[a] || 0);
+      return diff !== 0 ? diff : a.localeCompare(b, "ja");
+    });
+
+    var html = '<table class="points-table"><thead><tr>' +
+               '<th></th><th>名前</th><th style="text-align:right;">ポイント</th>' +
+               '</tr></thead><tbody>';
+    names.forEach(function(n, i){
+      var isUp = !!highlight[n];
+      html += '<tr class="' + (isUp ? "gained" : "") + '">' +
+              '<td class="rank">' + (i+1) + '</td>' +
+              '<td>' + escapeHtml(n) + (isUp ? '<span class="pts-badge">+1</span>' : '') + '</td>' +
+              '<td class="pts">' + (points[n] || 0) + '</td>' +
+              '</tr>';
+    });
+    html += '</tbody></table>';
+    container.innerHTML = html;
+  }
+
+  function refreshTopPointsBoard(){
+    if (!dataReady) return;
+    renderPointsTable(pointsBoardTop, null);
+  }
+
+  function refreshUndoButton(){
+    if (lastRun){
+      undoRow.style.display = "flex";
+      undoLastRunBtn.textContent = lastRun.displayDate + "の回を取り消す";
+      undoLastRunBtn.disabled = false;
+    } else {
+      undoRow.style.display = "none";
+    }
+  }
+
   function runAmida(){
     startBtn.disabled = true;
     replayBtn.disabled = true;
@@ -658,7 +870,7 @@
 
         var totalWait = 2200;
         setTimeout(function(){
-          showResults(traced.finalCols);
+          finishRun(traced.finalCols);
           startBtn.disabled = false;
           replayBtn.disabled = false;
           replayBtn.style.display = "inline-block";
@@ -668,7 +880,7 @@
     }, rungRevealTime);
   }
 
-  function showResults(finalCols){
+  async function finishRun(finalCols){
     var n = state.count;
     var displayNames = state.participants.map(function(p){
       return p.type === "name" ? p.value : p.value.trim();
@@ -686,8 +898,55 @@
                       escapeHtml(state.prizes[j].trim()) + "） ⇨ " + escapeHtml(participantAtPrize[j]);
       resultList.appendChild(li);
     }
+
+    // Award +1 cleaning point to everyone who took part in THIS round — only
+    // once per configured participant set. Re-shuffling with "もう一度シャッフル"
+    // replays the animation without granting points again.
+    if (!pointsAwardedThisSession){
+      pointsAwardedThisSession = true;
+      var now = new Date();
+      displayNames.forEach(function(n){
+        points[n] = (points[n] || 0) + 1;
+      });
+      lastRun = {
+        date: isoDate(now),
+        displayDate: formatDateJP(now),
+        participants: displayNames.slice(),
+        timestamp: now.getTime()
+      };
+      if (FIREBASE_DB_URL) syncNote.textContent = "保存中...";
+      await saveSharedData();
+    }
+
+    if (lastRun){
+      runDateEl.textContent = "実行日：" + lastRun.displayDate;
+    }
+    renderPointsTable(pointsBoardResult, lastRun ? lastRun.participants : null);
+    refreshTopPointsBoard();
+    refreshUndoButton();
+
     resultArea.style.display = "block";
   }
+
+  undoLastRunBtn.addEventListener("click", async function(){
+    if (!lastRun) return;
+    var ok = window.confirm(lastRun.displayDate + "の回を削除しますか？\n参加した" + lastRun.participants.length + "人のポイントが1ずつ元に戻ります。");
+    if (!ok) return;
+
+    lastRun.participants.forEach(function(n){
+      points[n] = Math.max(0, (points[n] || 0) - 1);
+    });
+    lastRun = null;
+    undoLastRunBtn.disabled = true;
+    if (FIREBASE_DB_URL) syncNote.textContent = "保存中...";
+    await saveSharedData();
+
+    renderPointsTable(pointsBoardResult, null);
+    refreshTopPointsBoard();
+    refreshUndoButton();
+    runDateEl.textContent = "";
+    syncNote.textContent = "直前の回を取り消しました。";
+  });
 
   function escapeHtml(s){
     return String(s).replace(/[&<>"']/g, function(c){
@@ -706,6 +965,13 @@
     });
     document.getElementById(id).scrollIntoView({behavior:"smooth", block:"start"});
   }
+
+  // ---------- INIT ----------
+  (async function init(){
+    await loadSharedData();
+    refreshTopPointsBoard();
+    refreshUndoButton();
+  })();
 
 })();
 </script>
